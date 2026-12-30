@@ -134,6 +134,9 @@ td.id{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13.5px;}
 .login-btn .btn-logo{width:20px;background:#fff;border-radius:50%;padding:2px;}
 .login-foot{text-align:center;font-size:11.5px;color:var(--ink-soft);margin-top:20px;opacity:.8;}
 
+.net-test{text-align:center;margin-top:8px;}
+.net-test .pw-toggle{position:static;transform:none;}
+#netTest{font-size:12px;color:var(--ink-soft);margin-top:6px;word-break:break-all;}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:8px;font-size:14px;z-index:400;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
@@ -215,6 +218,7 @@ td.id{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13.5px;}
       </button>
     </form>
     <div class="login-foot">Akses terbatas untuk petugas KPU yang berwenang</div>
+    <div class="net-test"><button type="button" class="pw-toggle" id="btnTest">Tes koneksi server</button><div id="netTest" role="status"></div></div>
   </div>
 </div>
 
@@ -404,17 +408,26 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADeCAYAAAB4
   function clearToken(){ try{ sessionStorage.removeItem('bt_token'); }catch(e){} }
 
   /* ---------- Panggilan ke server ---------- */
+  function apiUrlStatus(){
+    if (typeof API_URL === 'undefined' || String(API_URL).indexOf('https://script.google.com/') !== 0) return 'KOSONG';
+    if (/\.{3,}|PASTE_|xyz\/exec/i.test(API_URL)) return 'CONTOH';
+    return 'OK';
+  }
   function call(fn){
     var args = Array.prototype.slice.call(arguments, 1);
-    if (typeof API_URL === 'undefined' || String(API_URL).indexOf('https://script.google.com/') !== 0) {
-      return Promise.reject(new Error('API_URL_KOSONG'));
-    }
+    var st = apiUrlStatus();
+    if (st === 'KOSONG') return Promise.reject(new Error('API_URL_KOSONG'));
+    if (st === 'CONTOH') return Promise.reject(new Error('API_URL_CONTOH'));
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, fn === 'submitTamu' ? 90000 : 45000);
     return fetch(API_URL, {
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=utf-8'},
-      body: JSON.stringify({action: fn, args: args})
+      body: JSON.stringify({action: fn, args: args}),
+      signal: ctl ? ctl.signal : undefined
     }).then(function(res){ return res.text(); })
       .then(function(txt){
+        clearTimeout(timer);
         var r;
         try { r = JSON.parse(txt); } catch (e) { throw new Error('RESPONS_TIDAK_VALID'); }
         if (r && r.ok === false && r.error === 'SESSION') {
@@ -422,7 +435,20 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADeCAYAAAB4
           throw new Error('SESSION');
         }
         return r;
+      })
+      .catch(function(e){
+        clearTimeout(timer);
+        if (e && e.name === 'AbortError') throw new Error('TIMEOUT');
+        throw e;
       });
+  }
+  function errText(e){
+    var m = e && e.message;
+    if (m === 'API_URL_KOSONG') return 'Alamat server belum diisi. Isi API_URL di file config.js.';
+    if (m === 'API_URL_CONTOH') return 'API_URL di config.js masih berisi alamat contoh. Ganti dengan Web app URL asli (berakhiran /exec).';
+    if (m === 'RESPONS_TIDAK_VALID') return 'Server membalas tetapi bukan dari kode terbaru. Di Apps Script: Deploy > Manage deployments > New version.';
+    if (m === 'TIMEOUT') return 'Server tidak membalas dalam 45 detik. Periksa alamat /exec dan akses deployment (Who has access: Anyone). Klik “Tes koneksi server” di bawah.';
+    return 'Tidak dapat terhubung ke server' + (e && e.name ? ' [' + e.name + ']' : '') + '. Periksa koneksi internet, alamat /exec, dan akses deployment. Klik “Tes koneksi server” di bawah.';
   }
 
   /* ---------- Tampilan ---------- */
@@ -473,10 +499,7 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADeCAYAAAB4
       TOKEN = r.token; saveToken(TOKEN); $('l_pw').value = '';
       enterApp(r.user);
     }).catch(function(e){
-      var m = e && e.message;
-      showLoginErr(m === 'API_URL_KOSONG' ? 'Alamat server belum diisi. Isi API_URL di file config.js.' :
-                   m === 'RESPONS_TIDAK_VALID' ? 'Server tidak membalas dengan benar. Pastikan deployment Apps Script sudah versi terbaru.' :
-                   'Tidak dapat terhubung ke server. Periksa koneksi internet.');
+      showLoginErr(errText(e));
     }).then(function(){
       btn.disabled = false; $('loginSpinner').style.display = 'none'; $('loginLabel').textContent = 'Masuk';
     });
@@ -782,6 +805,29 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADeCAYAAAB4
   $('rpWeek').onclick = function(){ var t = todayIso(); setRange(isoAdd(t, -6), t); };
   $('rpMonth').onclick = function(){ var t = todayIso(); setRange(t.slice(0, 8) + '01', t); };
   $('btnRpPrint').onclick = function(){ if (RP.printable) window.print(); };
+
+  /* ---------- Tes koneksi server ---------- */
+  $('btnTest').onclick = function(){
+    var out = $('netTest'), st = apiUrlStatus();
+    if (st === 'KOSONG') { out.textContent = 'API_URL belum diisi / config.js tidak terbaca.'; return; }
+    var u = String(API_URL);
+    var tail = 'Alamat yang dipakai: ' + u.slice(0, 40) + '…' + u.slice(-14);
+    if (st === 'CONTOH') { out.textContent = 'API_URL masih alamat contoh. ' + tail; return; }
+    out.textContent = 'Menguji… (maks. 30 detik)';
+    var t0 = Date.now(), ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 30000);
+    fetch(API_URL, {signal: ctl ? ctl.signal : undefined}).then(function(res){ return res.text(); }).then(function(txt){
+      clearTimeout(timer);
+      var ok = false; try { ok = JSON.parse(txt).ok === true; } catch (e) {}
+      var dt = ((Date.now() - t0) / 1000).toFixed(1);
+      out.textContent = (ok ? 'Server terhubung (' + dt + ' detik). Login siap dicoba.'
+        : 'Server membalas, tetapi bukan dari Code.gs terbaru. Deploy New version di Apps Script.') + ' ' + tail;
+    }).catch(function(e){
+      clearTimeout(timer);
+      out.textContent = (e && e.name === 'AbortError' ? 'Tidak ada balasan dalam 30 detik.'
+        : 'Tidak dapat terhubung. Alamat /exec salah, atau akses deployment belum “Anyone”.') + ' ' + tail;
+    });
+  };
 
   /* ---------- Mulai ---------- */
   var t = readToken();
