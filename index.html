@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Buku Tamu — KPU Kabupaten Indragiri Hilir</title>
+<script>
+/* ===== ALAMAT SERVER =====
+   Ganti teks di antara tanda kutip dengan Web app URL asli dari Apps Script
+   (berawalan https://script.google.com/macros/s/ dan berakhiran /exec). */
+const API_URL = "PASTE_URL_WEB_APP_APPS_SCRIPT_DI_SINI";
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -368,7 +374,6 @@ td.id{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13.5px;}
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js"></script>
 <script>
 /* ============================================================
    LOGO KPU
@@ -444,8 +449,8 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADeCAYAAAB4
   }
   function errText(e){
     var m = e && e.message;
-    if (m === 'API_URL_KOSONG') return 'Alamat server belum diisi. Isi API_URL di file config.js.';
-    if (m === 'API_URL_CONTOH') return 'API_URL di config.js masih berisi alamat contoh. Ganti dengan Web app URL asli (berakhiran /exec).';
+    if (m === 'API_URL_KOSONG') return 'Alamat server belum diisi. Isi API_URL di baris paling atas index.html.';
+    if (m === 'API_URL_CONTOH') return 'API_URL di index.html masih berisi alamat contoh. Ganti dengan Web app URL asli (berakhiran /exec).';
     if (m === 'RESPONS_TIDAK_VALID') return 'Server membalas tetapi bukan dari kode terbaru. Di Apps Script: Deploy > Manage deployments > New version.';
     if (m === 'TIMEOUT') return 'Server tidak membalas dalam 45 detik. Periksa alamat /exec dan akses deployment (Who has access: Anyone). Klik “Tes koneksi server” di bawah.';
     return 'Tidak dapat terhubung ke server' + (e && e.name ? ' [' + e.name + ']' : '') + '. Periksa koneksi internet, alamat /exec, dan akses deployment. Klik “Tes koneksi server” di bawah.';
@@ -809,7 +814,7 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADeCAYAAAB4
   /* ---------- Tes koneksi server ---------- */
   $('btnTest').onclick = function(){
     var out = $('netTest'), st = apiUrlStatus();
-    if (st === 'KOSONG') { out.textContent = 'API_URL belum diisi / config.js tidak terbaca.'; return; }
+    if (st === 'KOSONG') { out.textContent = 'API_URL di index.html belum diisi.'; return; }
     var u = String(API_URL);
     var tail = 'Alamat yang dipakai: ' + u.slice(0, 40) + '…' + u.slice(-14);
     if (st === 'CONTOH') { out.textContent = 'API_URL masih alamat contoh. ' + tail; return; }
